@@ -1,0 +1,10 @@
+{
+  "name": "VacaPlay",
+  "short_name": "VacaPlay",
+  "description": "Reproductor de listas multimedia autorizadas",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b12",
+  "theme_color": "#090b12",
+  "icons": []
+}
