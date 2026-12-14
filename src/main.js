@@ -1,8 +1,8 @@
 import Hls from "hls.js";
 import "./style.css";
 
-const state = { channels: [], favorites: new Set(), active: null, query: "", category: "Todos" };
-const categories = ["Todos", "España", "Noticias", "Deportes", "Cine", "Series", "Infantil", "Otros"];
+const state = { channels: [], favorites: new Set(JSON.parse(localStorage.getItem("vacaplay-favorites") || "[]")), active: null, query: "", category: "Todos" };
+const categories = ["Todos", "Favoritos", "España", "Noticias", "Deportes", "Cine", "Series", "Infantil", "Otros"];
 const app = document.querySelector("#app");
 
 function esc(value="") { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -34,7 +34,7 @@ function parseM3U(text) {
 }
 function filtered() {
   return state.channels.filter(c => {
-    const matchCat=state.category==="Todos" || (state.category==="España" ? isSpanish(c.name,c.group) : c.category===state.category);
+    const matchCat=state.category==="Todos" || (state.category==="Favoritos" ? state.favorites.has(c.id) : state.category==="España" ? isSpanish(c.name,c.group) : c.category===state.category);
     const matchQuery=(c.name+" "+c.group).toLowerCase().includes(state.query.toLowerCase());
     return matchCat && matchQuery;
   });
@@ -76,9 +76,9 @@ function bind() {
   document.getElementById("load-url")?.addEventListener("click",async()=>{const url=document.getElementById("playlist-url").value.trim();if(!url) return status("Introduce una URL.");try{const res=await fetch(url);if(!res.ok) throw new Error("HTTP "+res.status);importText(await res.text());}catch{status("No se pudo cargar. El servidor puede bloquear CORS; prueba a descargar el archivo e importarlo.");}});
   document.getElementById("search")?.addEventListener("input",e=>{state.query=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById("search");el.focus();el.setSelectionRange(pos,pos);});
   document.querySelectorAll("[data-cat]").forEach(b=>b.addEventListener("click",()=>{state.category=b.dataset.cat;render();}));
-  document.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.fav;state.favorites.has(id)?state.favorites.delete(id):state.favorites.add(id);render();}));
+  document.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.fav;state.favorites.has(id)?state.favorites.delete(id):state.favorites.add(id);localStorage.setItem("vacaplay-favorites",JSON.stringify([...state.favorites]));render();}));
   document.querySelectorAll("[data-play]").forEach(el=>el.addEventListener("click",()=>play(state.channels.find(c=>c.id===el.dataset.play))));
-  document.getElementById("close-player")?.addEventListener("click",stop);
+  document.getElementById("close-player")?.addEventListener("click",stop);\n  document.getElementById("fav-nav")?.addEventListener("click",e=>{e.preventDefault();state.category="Favoritos";render();document.getElementById("canales")?.scrollIntoView({behavior:"smooth"});});
 }
 function play(channel) {
   if(!channel) return; state.active=channel; const modal=document.getElementById("player"); modal.classList.add("open"); document.getElementById("playing-title").textContent=channel.name;
