@@ -70,7 +70,8 @@ function render() {
 function importText(text) {
   const parsed=parseM3U(text);
   if (!parsed.length) { status("No se encontraron enlaces HTTP válidos en el archivo."); return; }
-  state.channels=[...state.channels,...parsed];\n  try { localStorage.setItem("vacaplay-channels", JSON.stringify(state.channels)); } catch { status("La lista se ha cargado, pero el navegador no ha permitido guardarla para la próxima visita."); }\n  state.category="Todos"; state.query=""; state.showImport=false; render();
+  state.channels=[...state.channels,...parsed];
+  try { localStorage.setItem("vacaplay-channels", JSON.stringify(state.channels)); } catch { status("La lista se ha cargado, pero el navegador no ha permitido guardarla para la próxima visita."); }\n  state.category="Todos"; state.query=""; state.showImport=false; render();
 }
 function status(msg) { const el=document.querySelector("#import-status"); if(el) el.textContent=msg; }
 function bind() {
@@ -79,7 +80,7 @@ function bind() {
   document.getElementById("close-modal")?.addEventListener("click",()=>{state.showImport=false;render();});
   document.getElementById("choose-file")?.addEventListener("click",()=>document.getElementById("file").click());
   document.getElementById("file")?.addEventListener("change",async e=>{const f=e.target.files?.[0];if(f) importText(await f.text());});
-  document.getElementById("load-url")?.addEventListener("click",async()=>{const url=document.getElementById("playlist-url").value.trim();if(!url) return status("Introduce una URL.");try{const res=await fetch(url);if(!res.ok) throw new Error("HTTP "+res.status);importText(await res.text());}catch{status("No se pudo cargar. El servidor puede bloquear CORS; prueba a descargar el archivo e importarlo.");}});
+  document.getElementById("load-url")?.addEventListener("click",async()=>{const url=document.getElementById("playlist-url").value.trim();if(!url) return status("Introduce una URL.");const button=document.getElementById("load-url");button.disabled=true;status("Cargando lista…");try{const res=await fetch("/api/playlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});const data=await res.json().catch(()=>({}));if(!res.ok) throw new Error(data.error||"No se pudo descargar la lista.");if(typeof data.content!=="string") throw new Error("La respuesta no contiene una lista válida.");importText(data.content);}catch(err){status(err.message||"No se pudo cargar la lista. Comprueba la dirección y los permisos del proveedor.");}finally{button.disabled=false;}});
   document.getElementById("search")?.addEventListener("input",e=>{state.query=e.target.value;const pos=e.target.selectionStart;render();const el=document.getElementById("search");el.focus();el.setSelectionRange(pos,pos);});
   document.querySelectorAll("[data-cat]").forEach(b=>b.addEventListener("click",()=>{state.category=b.dataset.cat;render();}));
   document.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.fav;state.favorites.has(id)?state.favorites.delete(id):state.favorites.add(id);localStorage.setItem("vacaplay-favorites",JSON.stringify([...state.favorites]));render();}));
