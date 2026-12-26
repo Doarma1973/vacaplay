@@ -11,6 +11,37 @@ const state = { channels: savedChannels, favorites: new Set(JSON.parse(localStor
 const categories = ["Todos", "Favoritos", "España", "Noticias", "Deportes", "Cine", "Series", "Infantil", "Otros"];
 const app = document.querySelector("#app");
 
+const DB_NAME = "vacaplay-storage";
+const DB_STORE = "playlists";
+function openPlaylistDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("Almacenamiento avanzado no disponible."));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(DB_STORE)) request.result.createObjectStore(DB_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("No se pudo abrir el almacenamiento."));
+  });
+}
+async function readSavedChannels() {
+  const db = await openPlaylistDB();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get("channels");
+    request.onsuccess = () => { db.close(); resolve(request.result); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+async function persistChannels(channels) {
+  const db = await openPlaylistDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(channels, "channels");
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error("No se pudieron guardar las listas.")); };
+  });
+}
+
 function esc(value="") { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function isSpanish(name, group="") {
   return /\b(españa|spain|spanish|español|andaluc[ií]a|canal sur|rtve|atresmedia|mediaset|la 1|la 2|antena 3|telecinco|cuatro|la sexta|mega|neox|nova|energy|fdf|boing|clan)\b/i.test(name+" "+group);
@@ -67,11 +98,18 @@ function render() {
     <div class="player ${state.active?"open":""}" id="player"><div class="player-top"><b id="playing-title">Reproduciendo</b><button id="close-player">✕ Cerrar</button></div><video id="video" controls autoplay playsinline></video><p id="player-note">La reproducción depende del formato y de los permisos/CORS del proveedor.</p></div>`;
   bind();
 }
-function importText(text) {
+async function importText(text) {
   const parsed=parseM3U(text);
   if (!parsed.length) { status("No se encontraron enlaces HTTP válidos en el archivo."); return; }
-  state.channels=[...state.channels,...parsed];
-  try { localStorage.setItem("vacaplay-channels", JSON.stringify(state.channels)); } catch { status("La lista se ha cargado, pero el navegador no ha permitido guardarla para la próxima visita."); }\n  state.category="Todos"; state.query=""; state.showImport=false; render();
+  const combined=[...state.channels,...parsed];
+  try {
+    await persistChannels(combined);
+    state.channels=combined;
+    try { localStorage.setItem("vacaplay-channels", JSON.stringify(combined)); } catch {}
+    state.category="Todos"; state.query=""; state.showImport=false; render();
+  } catch {
+    status("La lista se ha cargado, pero no se ha podido guardar en este dispositivo. Comprueba el espacio disponible del navegador.");
+  }
 }
 function status(msg) { const el=document.querySelector("#import-status"); if(el) el.textContent=msg; }
 function bind() {
@@ -96,4 +134,14 @@ function play(channel) {
 }
 function stop(){const video=document.getElementById("video");if(video?._hls){video._hls.destroy();delete video._hls;}if(video){video.pause();video.removeAttribute("src");video.load();}state.active=null;document.getElementById("player")?.classList.remove("open");}
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
-render();
+async function startApp() {
+  try {
+    const stored = await readSavedChannels();
+    if (Array.isArray(stored)) state.channels = stored;
+    else if (state.channels.length) await persistChannels(state.channels);
+  } catch {
+    // Mantiene las listas existentes en localStorage como alternativa.
+  }
+  render();
+}
+startApp();
