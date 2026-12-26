@@ -1,7 +1,13 @@
 import Hls from "hls.js";
 import "./style.css";
 
-const state = { channels: [], favorites: new Set(JSON.parse(localStorage.getItem("vacaplay-favorites") || "[]")), active: null, query: "", category: "Todos" };
+const savedChannels = (() => {
+  try {
+    const value = JSON.parse(localStorage.getItem("vacaplay-channels") || "[]");
+    return Array.isArray(value) ? value.filter(c => c && typeof c.name === "string" && typeof c.url === "string") : [];
+  } catch { return []; }
+})();
+const state = { channels: savedChannels, favorites: new Set(JSON.parse(localStorage.getItem("vacaplay-favorites") || "[]")), active: null, query: "", category: "Todos" };
 const categories = ["Todos", "Favoritos", "España", "Noticias", "Deportes", "Cine", "Series", "Infantil", "Otros"];
 const app = document.querySelector("#app");
 
@@ -64,7 +70,7 @@ function render() {
 function importText(text) {
   const parsed=parseM3U(text);
   if (!parsed.length) { status("No se encontraron enlaces HTTP válidos en el archivo."); return; }
-  state.channels=[...state.channels,...parsed]; state.category="Todos"; state.query=""; state.showImport=false; render();
+  state.channels=[...state.channels,...parsed];\n  try { localStorage.setItem("vacaplay-channels", JSON.stringify(state.channels)); } catch { status("La lista se ha cargado, pero el navegador no ha permitido guardarla para la próxima visita."); }\n  state.category="Todos"; state.query=""; state.showImport=false; render();
 }
 function status(msg) { const el=document.querySelector("#import-status"); if(el) el.textContent=msg; }
 function bind() {
