@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     }
 
     // Normaliza barras repetidas en la ruta sin alterar los parámetros de acceso.
-    url.pathname = url.pathname.replace(/\\{2,}/g, "/");
+    url.pathname = url.pathname.replace(/\/{2,}/g, "/");
     const upstream = await fetch(url.toString(), {
       method: "GET",
       redirect: "manual",
