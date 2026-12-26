@@ -78,7 +78,8 @@ function bind() {
   document.querySelectorAll("[data-cat]").forEach(b=>b.addEventListener("click",()=>{state.category=b.dataset.cat;render();}));
   document.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const id=b.dataset.fav;state.favorites.has(id)?state.favorites.delete(id):state.favorites.add(id);localStorage.setItem("vacaplay-favorites",JSON.stringify([...state.favorites]));render();}));
   document.querySelectorAll("[data-play]").forEach(el=>el.addEventListener("click",()=>play(state.channels.find(c=>c.id===el.dataset.play))));
-  document.getElementById("close-player")?.addEventListener("click",stop);\n  document.getElementById("fav-nav")?.addEventListener("click",e=>{e.preventDefault();state.category="Favoritos";render();document.getElementById("canales")?.scrollIntoView({behavior:"smooth"});});
+  document.getElementById("close-player")?.addEventListener("click",stop);
+  document.getElementById("fav-nav")?.addEventListener("click",e=>{e.preventDefault();state.category="Favoritos";render();document.getElementById("canales")?.scrollIntoView({behavior:"smooth"});});
 }
 function play(channel) {
   if(!channel) return; state.active=channel; const modal=document.getElementById("player"); modal.classList.add("open"); document.getElementById("playing-title").textContent=channel.name;
