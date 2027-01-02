@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     const upstream = await fetch(url.toString(), {
       method: "GET",
       redirect: "manual",
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(60000),
       headers: { "Accept": "application/x-mpegURL, audio/x-mpegurl, text/plain, */*" }
     });
 
