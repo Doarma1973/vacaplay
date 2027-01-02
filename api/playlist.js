@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 30 * 1024 * 1024;
 
 function isPrivateIPv4(address) {
   const parts = address.split(".").map(Number);
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
 
     const declared = Number(upstream.headers.get("content-length") || 0);
     if (declared > MAX_BYTES) {
-      return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (10 MB)." });
+      return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (30 MB)." });
     }
 
     const reader = upstream.body?.getReader();
@@ -100,7 +100,7 @@ export default async function handler(req, res) {
       total += value.byteLength;
       if (total > MAX_BYTES) {
         await reader.cancel();
-        return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (10 MB)." });
+        return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (30 MB)." });
       }
       chunks.push(value);
     }
@@ -112,7 +112,16 @@ export default async function handler(req, res) {
     if (!text.trimStart().startsWith("#EXTM3U")) {
       return res.status(422).json({ error: "La dirección no ha devuelto una lista M3U válida." });
     }
-    return res.status(200).json({ content: text });
+    // Enviar la lista como respuesta transmitida por partes para superar el límite
+    // de 4,5 MB de las respuestas JSON no transmitidas de Vercel.
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
+    res.setHeader("Content-Length", String(Buffer.byteLength(text, "utf8")));
+    const chunkSize = 64 * 1024;
+    for (let offset = 0; offset < text.length; offset += chunkSize) {
+      res.write(text.slice(offset, offset + chunkSize));
+    }
+    return res.end();
   } catch (error) {
     const message = error?.name === "TimeoutError"
       ? "El proveedor ha tardado demasiado en responder."
