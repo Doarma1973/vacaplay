@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 
 function isPrivateIPv4(address) {
   const parts = address.split(".").map(Number);
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
 
     const declared = Number(upstream.headers.get("content-length") || 0);
     if (declared > MAX_BYTES) {
-      return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (5 MB)." });
+      return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (10 MB)." });
     }
 
     const reader = upstream.body?.getReader();
@@ -100,7 +100,7 @@ export default async function handler(req, res) {
       total += value.byteLength;
       if (total > MAX_BYTES) {
         await reader.cancel();
-        return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (5 MB)." });
+        return res.status(413).json({ error: "La lista supera el tamaño máximo permitido (10 MB)." });
       }
       chunks.push(value);
     }
