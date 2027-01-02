@@ -7,7 +7,13 @@ const savedChannels = (() => {
     return Array.isArray(value) ? value.filter(c => c && typeof c.name === "string" && typeof c.url === "string") : [];
   } catch { return []; }
 })();
-const state = { channels: savedChannels, favorites: new Set(JSON.parse(localStorage.getItem("vacaplay-favorites") || "[]")), active: null, query: "", category: "Todos" };
+const savedFavorites = (() => {
+  try {
+    const value = JSON.parse(localStorage.getItem("vacaplay-favorites") || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+})();
+const state = { channels: savedChannels, favorites: new Set(savedFavorites), active: null, query: "", category: "Todos" };
 const categories = ["Todos", "Favoritos", "España", "Noticias", "Deportes", "Cine", "Series", "Infantil", "Otros"];
 const app = document.querySelector("#app");
 
@@ -169,13 +175,19 @@ function play(channel) {
 function stop(){const video=document.getElementById("video");if(video?._hls){video._hls.destroy();delete video._hls;}if(video){video.pause();video.removeAttribute("src");video.load();}state.active=null;document.getElementById("player")?.classList.remove("open");}
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 async function startApp() {
+  // Mostrar la interfaz inmediatamente: el inicio no debe depender de IndexedDB.
+  render();
   try {
     const stored = await readSavedChannels();
-    if (Array.isArray(stored)) state.channels = stored;
-    else if (state.channels.length) await persistChannels(state.channels);
+    if (Array.isArray(stored)) {
+      state.channels = stored;
+      try { localStorage.setItem("vacaplay-channels", JSON.stringify(stored)); } catch {}
+      render();
+    } else if (state.channels.length) {
+      await persistChannels(state.channels);
+    }
   } catch {
-    // Mantiene las listas existentes en localStorage como alternativa.
+    // Si IndexedDB falla, la interfaz sigue disponible con el respaldo local.
   }
-  render();
 }
 startApp();
