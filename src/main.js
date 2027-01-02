@@ -57,15 +57,49 @@ function categoryOf(name, group="") {
   return "Otros";
 }
 function parseM3U(text) {
-  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/); const out=[]; let meta="";
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+  const out = [];
+  let meta = "";
+
+  // M3U Plus añade metadatos al EXTINF; los conservamos para mostrar
+  // logos, grupos e información útil sin depender de un proveedor concreto.
+  const readAttr = (line, key) => {
+    const match = line.match(new RegExp("(?:^|\\s)" + key + '="([^"]*)"', "i"))
+      || line.match(new RegExp("(?:^|\\s)" + key + "=([^\\s,]+)", "i"));
+    return match?.[1] || "";
+  };
+
   for (const raw of lines) {
-    const line=raw.trim(); if (line.startsWith("#EXTINF")) meta=line;
-    else if (line && !line.startsWith("#") && /^https?:\/\//i.test(line)) {
-      const name=(meta.split(",").slice(1).join(",").trim() || line);
-      const attr=(key)=>meta.match(new RegExp(key+'="([^"]*)"','i'))?.[1] || "";
-      out.push({id:crypto.randomUUID(),name,url:line,logo:attr("tvg-logo"),group:attr("group-title"),category:categoryOf(name,attr("group-title"))});
-      meta="";
+    const line = raw.trim();
+    if (/^#EXTINF/i.test(line)) {
+      meta = line;
+      continue;
     }
+    if (!line || line.startsWith("#") || !/^https?:\/\//i.test(line)) continue;
+
+    const comma = meta.indexOf(",");
+    const extinfName = comma >= 0 ? meta.slice(comma + 1).trim() : "";
+    const tvgName = readAttr(meta, "tvg-name");
+    const name = extinfName || tvgName || line;
+    const group = readAttr(meta, "group-title");
+    out.push({
+      id: crypto.randomUUID(),
+      name,
+      url: line,
+      logo: readAttr(meta, "tvg-logo"),
+      group,
+      category: categoryOf(name, group),
+      tvgId: readAttr(meta, "tvg-id"),
+      tvgName,
+      tvgCountry: readAttr(meta, "tvg-country"),
+      tvgLanguage: readAttr(meta, "tvg-language"),
+      tvgUrl: readAttr(meta, "tvg-url"),
+      radio: readAttr(meta, "radio"),
+      catchup: readAttr(meta, "catchup"),
+      catchupSource: readAttr(meta, "catchup-source"),
+      timeshift: readAttr(meta, "timeshift")
+    });
+    meta = "";
   }
   return out;
 }
